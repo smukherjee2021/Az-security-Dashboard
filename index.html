@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tenant Security Posture Assessment</title><style>
+:root{color-scheme:light;
+ --bg:#eef1f5; --surface:#fff; --line:#dde2e9; --line2:#eceff4;
+ --ink:#1b2430; --ink2:#4a5666; --ink3:#788496;
+ --nav:#12263f; --nav2:#1d3a5f; --brand:#0f6cbd; --brand-soft:#e6f0fa;
+ --crit:#c50f1f; --crit-bg:#fdeaec; --high:#c4500a; --high-bg:#fdf0e6;
+ --med:#8a6508; --med-bg:#fbf3dc; --ok:#107c41; --ok-bg:#e4f4ea;
+ --font:'Segoe UI','Inter',system-ui,-apple-system,Roboto,Arial,sans-serif;
+ --mono:'Cascadia Mono','SF Mono',Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#cfd5de;font-family:var(--font);color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+#viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{width:1920px;height:1080px;flex:none;background:var(--bg);transform-origin:center center;position:relative;overflow:hidden;box-shadow:0 8px 40px rgba(18,38,63,.25);display:flex;flex-direction:column}
+.num{font-variant-numeric:tabular-nums}
+/* top bar */
+.top{background:var(--nav);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 40px;height:72px;flex:none}
+.top h1{font-size:23px;font-weight:600;margin:0;letter-spacing:.1px}
+.top .sub{font-size:14px;color:#a9bbd2;margin-top:3px}
+.meta{display:flex;gap:36px;font-size:14px;color:#a9bbd2}
+.meta b{display:block;color:#fff;font-weight:600;font-size:15px;margin-top:2px}
+.meta span{display:block}
+.tenant{background:var(--surface);border-bottom:1px solid var(--line);display:flex;padding:0 40px;height:62px;flex:none;align-items:center;gap:0}
+.tenant div{flex:1;border-left:1px solid var(--line);padding:0 22px;font-size:13px;color:var(--ink3)}
+.tenant div:first-child{border-left:0;padding-left:0}
+.tenant b{display:block;color:var(--ink);font-weight:600;font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{background:var(--surface);border-bottom:1px solid var(--line);display:flex;padding:0 40px;height:52px;flex:none;align-items:flex-end;gap:6px}
+.tab{appearance:none;border:0;background:none;font:inherit;font-size:16px;font-weight:600;color:var(--ink2);padding:0 22px;height:50px;cursor:pointer;border-bottom:3px solid transparent;display:flex;align-items:center;gap:10px}
+.tab:hover{background:#f5f7fa}
+.tab[aria-selected=true]{color:var(--brand);border-bottom-color:var(--brand)}
+.tab:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.tab .pill{font-size:13px;font-weight:600;background:var(--crit-bg);color:var(--crit);border-radius:10px;padding:1px 9px}
+.classif{margin-left:auto;align-self:center;font-size:13px;font-weight:600;color:var(--ink2);border:1px solid var(--line);border-radius:3px;padding:4px 10px;background:#f7f9fb}
+/* body */
+.panel{display:none;flex:1;min-height:0;padding:22px 40px 26px;gap:18px;flex-direction:column}
+.panel.on{display:flex}
+.row{display:grid;gap:18px;min-height:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.card>h2{font-size:15px;font-weight:600;margin:0;padding:14px 18px 12px;border-bottom:1px solid var(--line2);display:flex;justify-content:space-between;align-items:center;flex:none}
+.card>h2 small{font-weight:400;color:var(--ink3);font-size:13px}
+.card .in{padding:14px 18px;min-height:0;flex:1}
+.kpis{grid-template-columns:1.25fr repeat(5,1fr);height:128px}
+.kpi{padding:16px 20px;position:relative;justify-content:center}
+.kpi .l{font-size:14px;color:var(--ink2);font-weight:600}
+.kpi .v{font-size:38px;font-weight:600;line-height:1.1;margin-top:6px;letter-spacing:-.5px}
+.kpi .d{font-size:13px;color:var(--ink3);margin-top:4px}
+.kpi .d.up{color:var(--ok)} .kpi .d.dn{color:var(--crit)}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:6px 0 0 6px;background:var(--c,var(--line))}
+.kpi.score{flex-direction:row;align-items:center;gap:18px}
+.kpi.score::before{background:var(--brand)}
+.ring{width:92px;height:92px;flex:none}
+.ring .bg{stroke:var(--line2)} .ring text{font-family:var(--font)}
+/* bars */
+.bar{height:9px;background:var(--line2);border-radius:5px;position:relative;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:5px;width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.on .bar i{width:var(--w)}
+.s-ok{background:var(--ok)} .s-med{background:#d29b0b} .s-high{background:var(--high)} .s-crit{background:var(--crit)}
+.chip{font-size:12px;font-weight:600;border-radius:3px;padding:2px 8px;white-space:nowrap;display:inline-block}
+.c-crit{background:var(--crit-bg);color:var(--crit)} .c-high{background:var(--high-bg);color:var(--high)}
+.c-med{background:var(--med-bg);color:var(--med)} .c-ok{background:var(--ok-bg);color:var(--ok)}
+/* pillars */
+.pill-row{display:grid;grid-template-columns:120px 1fr 48px;align-items:center;gap:12px;padding:7px 0;font-size:14px}
+.pill-row .bar{height:12px;overflow:visible}
+.pill-row .bar::after{content:"";position:absolute;left:80%;top:-4px;bottom:-4px;width:2px;background:var(--ink3);opacity:.6}
+.legend{font-size:12px;color:var(--ink3);margin-top:8px;display:flex;gap:6px;align-items:center}
+/* service rows */
+.svc{display:grid;grid-template-columns:230px 1fr 52px 150px 124px;gap:14px;align-items:center;padding:7px 0;font-size:14px;border-bottom:1px solid var(--line2)}
+.svc:last-child{border-bottom:0}
+.svc .nc{color:var(--ink3);font-size:13px}
+.hd{font-size:12px;color:var(--ink3);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+/* risks */
+.risk{display:grid;grid-template-columns:74px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.risk:last-child{border-bottom:0}
+.risk .chip{align-self:start;text-align:center}
+.risk b{font-size:14px;font-weight:600;display:block;line-height:1.3}
+.risk span{font-size:13px;color:var(--ink2);display:block;margin-top:3px;line-height:1.35}
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink3);font-weight:600;text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);background:#f8f9fb}
+td{padding:6px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+.mut{color:var(--ink3);font-size:12.5px}
+.tbl{overflow:hidden;padding:0!important}
+.note{font-size:12.5px;color:var(--ink3);padding:9px 18px;border-top:1px solid var(--line2);flex:none;line-height:1.4}
+/* azure tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:14px;flex:1;min-height:0}
+.tile{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;min-height:0;position:relative}
+.tile::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;border-radius:6px 6px 0 0;background:var(--c)}
+.tile.wide{grid-column:span 2}
+.tile .h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tile .t{font-size:15px;font-weight:600}
+.tile .m{font-size:12.5px;color:var(--ink3);margin-top:2px}
+.tile .sc{font-size:28px;font-weight:600;line-height:1;letter-spacing:-.5px}
+.tile ul{list-style:none;margin:8px 0 0;padding:0;font-size:13px;color:var(--ink2)}
+.tile li{display:grid;grid-template-columns:1fr 54px 38px;gap:8px;align-items:center;padding:2px 0}
+.tile li .bar{height:6px}
+.tile li em{font-style:normal;text-align:right}
+.tile.wide ul{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+/* motion */
+.fade{opacity:0;transform:translateY(6px);animation:in .5s ease-out forwards;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes in{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fade{animation:none;opacity:1;transform:none}.bar i{transition:none}}
+</style></head><body>
+<div id="viewport"><div id="stage">
+<header class="top"><div><h1>Tenant Security &amp; Zero Trust Posture Assessment</h1><div class="sub">Contoso Manufacturing Ltd.</div></div>
+<div class="meta"><span>Report date<b>15 September 2026</b></span><span>Assessment window<b>01 Sep – 15 Sep 2026</b></span><span>Prepared by<b>Sukanta Mukherjee</b></span></div></header>
+<section class="tenant" aria-label="Tenant details"><div>Organization<b>Contoso Manufacturing Ltd.</b></div><div>Primary domain<b>contoso.com</b></div><div>Entra tenant ID<b class="num" style="font-family:var(--mono);font-size:14px">8f3b2a10-4c9e-4a2d-9b1a-2e7d6c5f4a3b</b></div><div>Licensing<b>Microsoft 365 E5 · Entra ID P2</b></div><div>Licensed users<b class="num">4,280</b></div></section>
+<nav class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true" aria-controls="m365">Microsoft 365 <span class="pill">64 critical</span></button><button class="tab" role="tab" aria-selected="false" aria-controls="azure">Azure services</button><span class="classif">Confidential · Sample data</span></nav>
+<main id="m365" class="panel" role="tabpanel"></main><main id="azure" class="panel" role="tabpanel"></main>
+</div></div>
+<script>
+(function(){
+var D={"pillars": [["Identity", 71], ["Devices", 58], ["Applications", 66], ["Data", 52], ["Infrastructure", 60], ["Network", 68]], "m": {"kpi": {"score": 65, "scoreLabel": "Overall compliance", "delta": 2.1, "k": [{"l": "Checks evaluated", "v": "4,907", "d": "1,134 M365 \u00b7 3,773 Azure", "c": "#9aa6b6"}, {"l": "Critical findings", "v": "64", "d": "\u25bc 9 vs last assessment", "t": "up", "c": "#c50f1f"}, {"l": "High findings", "v": "273", "d": "\u25b2 14 vs last assessment", "t": "dn", "c": "#c4500a"}, {"l": "Risky users", "v": "6", "d": "3 high \u00b7 3 medium", "c": "#c4500a"}, {"l": "Off-network downloads", "v": "7", "d": "3 critical events", "c": "#c50f1f"}]}, "svc": [["Entra ID / Conditional Access", 70, 64, 19], ["Exchange Online (EXO)", 76, 168, 41], ["Exchange Online Protection (EOP)", 73, 142, 38], ["Microsoft 365 Defender", 71, 210, 61], ["Teams (incl. Voice)", 73, 88, 24], ["SharePoint / OneDrive", 70, 156, 47], ["Purview (DLP / Retention / IRM)", 62, 174, 66], ["Intune", 70, 132, 40]], "risks": [{"s": "Critical", "t": "Legacy authentication not blocked tenant-wide", "d": "Entra ID / CA. Basic-auth sign-ins bypass MFA for 3 line-of-business apps."}, {"s": "Critical", "t": "DLP policies running in test mode only", "d": "Purview. 18 of 22 DLP rules do not block or notify."}, {"s": "Critical", "t": "Sensitive files downloaded off the corporate network", "d": "Includes a customer PII export downloaded from a home broadband connection."}, {"s": "High", "t": "SharePoint anonymous links never expire", "d": "Combined with the Copilot rollout, this widens the data-exposure surface."}]}, "rc": [["Missing policy", 337], ["Misconfiguration", 298], ["Placeholder tag value (TBD)", 160], ["Legacy or deprecated setting", 152], ["Backup not configured", 88]], "users": [["Meera Nair", "meera.nair@contoso.com", "India, UAE, United Kingdom", 3, "2026-09-13 06:42", "High"], ["Priya Chandran", "priya.chandran@contoso.com", "India, Vietnam, Singapore", 3, "2026-09-14 02:18", "High"], ["Wei Zhang", "wei.zhang@contoso.com", "China, Germany, Netherlands", 3, "2026-09-14 03:51", "High"], ["Daniel Kwarteng", "daniel.kwarteng@contoso.com", "United States, Nigeria", 2, "2026-09-13 14:05", "Medium"], ["Liam O'Connor", "liam.oconnor@contoso.com", "Ireland, Poland", 2, "2026-09-13 09:27", "Medium"], ["Sofia Almeida", "sofia.almeida@contoso.com", "Brazil, Portugal", 2, "2026-09-13 20:03", "Medium"]], "dl": [["Exchange Online", "elena.popescu", "Attachment: Customer_PII_Export.csv", "Romania, home broadband", "Critical"], ["Azure Storage", "svc-reporting-app", "customer-exports: 312 blob reads", "Netherlands, unrecognized host", "Critical"], ["SharePoint Online", "rahul.mehta", "Finance-Reports/FY26-Budget.xlsx (4.2 MB)", "India, non-office ISP", "High"], ["OneDrive", "rahul.mehta", "Personal/Contracts_Backup.zip (118 MB)", "India, non-office ISP", "High"], ["Teams", "jian.li", "Product_Roadmap_2027.pptx", "China, mobile carrier", "Medium"]], "a": {"kpi": {"score": 67, "scoreLabel": "Azure compliance", "delta": 1.4, "k": [{"l": "Checks evaluated", "v": "3,773", "d": "5 subscriptions \u00b7 11 categories", "c": "#9aa6b6"}, {"l": "NSGs open to Internet", "v": "38", "d": "24 RDP 3389 \u00b7 14 SSH 22", "c": "#c50f1f"}, {"l": "Public storage accounts", "v": "214", "d": "No private endpoint", "c": "#c50f1f"}, {"l": "No backup configured", "v": "96", "d": "40 VMs \u00b7 31 SQL databases", "c": "#c4500a"}, {"l": "VMs without disk encryption", "v": "173", "d": "or Trusted Launch", "c": "#c4500a"}]}, "cats": [{"n": "Networking", "s": 75, "c": 483, "o": 122, "l": [["Private Endpoints / DNS", 60], ["Front Door / CDN", 64], ["App Gateway / WAF", 67]]}, {"n": "Compute", "s": 64, "c": 760, "o": 270, "l": [["Container Instances", 62], ["Virtual Desktop (AVD)", 62], ["Virtual Machines", 64]]}, {"n": "Storage", "s": 67, "c": 556, "o": 182, "l": [["Storage Accounts", 59], ["Data Lake Gen2", 65], ["Managed Disks", 79]]}, {"n": "Databases", "s": 66, "c": 159, "o": 54, "l": [["SQL Server on VM", 55], ["MySQL Flexible Server", 64], ["SQL Database / MI", 67]]}, {"n": "Integration & Messaging", "s": 67, "c": 101, "o": 33, "l": [["Cache for Redis", 50], ["API Management", 56], ["Logic Apps", 63]]}, {"n": "Automation & Monitoring", "s": 57, "c": 146, "o": 63, "l": [["Automation Accounts", 50], ["Azure Monitor", 58]]}, {"n": "Data & Analytics", "s": 57, "c": 28, "o": 12, "l": [["Databricks", 50], ["Data Factory", 57], ["Synapse", 62]]}, {"n": "AI & Machine Learning", "s": 62, "c": 26, "o": 10, "l": [["Foundry / Cognitive Svcs", 55], ["Machine Learning", 67], ["Azure OpenAI", 67]]}, {"n": "IoT", "s": 67, "c": 12, "o": 4, "l": [["IoT Hub", 57], ["IoT Central", 67], ["Digital Twins", 100]]}, {"n": "Data Protection & Backup", "s": 82, "c": 540, "o": 96, "l": [["Backup coverage", 82]]}, {"n": "Security & Governance", "s": 56, "c": 962, "o": 421, "wide": true, "l": [["Tagging and governance", 54], ["Key Vault", 84]]}], "risks": [{"s": "Critical", "t": "38 NSGs allow RDP or SSH from the Internet", "d": "Source is Any or 0.0.0.0/0 on 24 RDP and 14 SSH rules."}, {"s": "Critical", "t": "214 storage accounts reachable over public network", "d": "No private endpoint. Network default action is Allow."}, {"s": "Critical", "t": "96 resources have no Azure Backup", "d": "Includes 31 production SQL databases and 40 production VMs."}, {"s": "Critical", "t": "Bulk reads from Storage and SQL off the corporate network", "d": "A 312-object blob read burst and a 2.1 GB BACPAC export, one through a VPN exit node."}, {"s": "High", "t": "173 VMs without disk encryption or Trusted Launch", "d": "Data at rest is exposed if disks are exported."}]}};
+function cls(s){return s>=75?'ok':s>=60?'med':s>=50?'high':'crit'}
+function label(s){return s>=75?'On track':s>=60?'Needs attention':'At risk'}
+function chipc(s){return s>=75?'c-ok':s>=60?'c-med':'c-crit'}
+function ring(p){var r=38,c=2*Math.PI*r;return '<svg class="ring" viewBox="0 0 92 92" role="img" aria-label="Score '+p+' percent"><circle class="bg" cx="46" cy="46" r="'+r+'" fill="none" stroke-width="9"/><circle cx="46" cy="46" r="'+r+'" fill="none" stroke="'+(p>=75?'#107c41':p>=60?'#d29b0b':'#c50f1f')+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(c*p/100)+' '+c+'" transform="rotate(-90 46 46)"/><text x="46" y="52" text-anchor="middle" font-size="21" font-weight="600" fill="#1b2430">'+p+'%</text></svg>'}
+function sev(s){return '<span class="chip c-'+({Critical:'crit',High:'high',Medium:'med'}[s])+'">'+s+'</span>'}
+function kpis(a){var h='<div class="card kpi score fade" style="--i:0">'+ring(a.score)+'<div><div class="l">'+a.scoreLabel+'</div><div class="d '+(a.delta<0?'dn':'up')+'" style="margin-top:6px">'+(a.delta<0?'▼ ':'▲ ')+Math.abs(a.delta)+' pts vs last assessment</div><div class="d">Target 80%</div></div></div>';
+ a.k.forEach(function(k,i){h+='<div class="card kpi fade" style="--i:'+(i+1)+';--c:'+k.c+'"><div class="l">'+k.l+'</div><div class="v num">'+k.v+'</div><div class="d '+(k.t||'')+'">'+k.d+'</div></div>'});return h}
+function risks(list){return list.map(function(r){return '<div class="risk">'+sev(r.s)+'<div><b>'+r.t+'</b><span>'+r.d+'</span></div></div>'}).join('')}
+// M365
+var m=document.getElementById('m365');
+m.innerHTML=
+'<div class="row kpis">'+kpis(D.m.kpi)+'</div>'+
+'<div class="row" style="grid-template-columns:420px 1fr 520px;flex:1.25">'+
+ '<div class="card fade" style="--i:6"><h2>Zero Trust pillar maturity <small>Target 80%</small></h2><div class="in">'+
+  D.pillars.map(function(p){return '<div class="pill-row"><span>'+p[0]+'</span><div class="bar"><i class="s-'+cls(p[1])+'" style="--w:'+p[1]+'%"></i></div><b class="num">'+p[1]+'%</b></div>'}).join('')+
+  '<div class="legend">▍ Vertical marker = 80% target</div></div></div>'+
+ '<div class="card fade" style="--i:7"><h2>Microsoft 365 services <small>Score, checks and non-compliant items</small></h2><div class="in">'+
+  '<div class="svc hd" style="padding-top:0"><span>Service</span><span>Compliance</span><span></span><span>Checks</span><span>Status</span></div>'+
+  D.m.svc.map(function(s){return '<div class="svc"><span>'+s[0]+'</span><div class="bar"><i class="s-'+cls(s[1])+'" style="--w:'+s[1]+'%"></i></div><b class="num">'+s[1]+'%</b><span class="nc num">'+s[2]+' checks · '+s[3]+' open</span><span class="chip '+chipc(s[1])+'" style="text-align:center">'+label(s[1])+'</span></div>'}).join('')+'</div></div>'+
+ '<div class="card fade" style="--i:8"><h2>Priority risks <small>Microsoft 365</small></h2><div class="in">'+risks(D.m.risks)+'</div></div>'+
+'</div>'+
+'<div class="row" style="grid-template-columns:1fr 1fr;flex:1">'+
+ '<div class="card fade" style="--i:9"><h2>Risky users: sign-in country changes <small>Rolling 7 days · 2 or more countries</small></h2><div class="in tbl"><table><thead><tr><th>User</th><th>Countries</th><th>#</th><th>Last sign-in (UTC)</th><th>Risk</th></tr></thead><tbody>'+
+  D.users.map(function(u){return '<tr><td><b style="font-weight:600">'+u[0]+'</b> <span class="mut">'+u[1]+'</span></td><td>'+u[2]+'</td><td class="num">'+u[3]+'</td><td class="num mut">'+u[4]+'</td><td>'+sev(u[5])+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+ '<div class="card fade" style="--i:10"><h2>Off-network data downloads <small>Outside Conditional Access trusted locations</small></h2><div class="in tbl"><table><thead><tr><th>Service</th><th>User</th><th>Item</th><th>Source</th><th>Severity</th></tr></thead><tbody>'+
+  D.dl.map(function(u){return '<tr><td>'+u[0]+'</td><td class="mut">'+u[1]+'</td><td>'+u[2]+'</td><td class="mut">'+u[3]+'</td><td>'+sev(u[4])+'</td></tr>'}).join('')+'</tbody></table></div></div>'+
+'</div>';
+// Azure
+var a=document.getElementById('azure');
+a.innerHTML=
+'<div class="row kpis">'+kpis(D.a.kpi)+'</div>'+
+'<div class="row" style="grid-template-columns:1fr 520px;flex:1">'+
+ '<div class="card fade" style="--i:6"><h2>Azure service categories <small>Score by category · lowest-scoring services shown</small></h2><div class="in"><div class="tiles" style="height:100%">'+
+  D.a.cats.map(function(c,i){var k=cls(c.s);var col={ok:'#107c41',med:'#d29b0b',high:'#c4500a',crit:'#c50f1f'}[k];
+   return '<div class="tile'+(c.wide?' wide':'')+'" style="--c:'+col+'"><div class="h"><div><div class="t">'+c.n+'</div><div class="m num">'+c.c+' checks · '+c.o+' open</div></div><div style="text-align:right"><div class="sc num">'+c.s+'%</div><span class="chip '+chipc(c.s)+'" style="margin-top:4px">'+label(c.s)+'</span></div></div><ul>'+
+   c.l.map(function(l){return '<li><span>'+l[0]+'</span><div class="bar"><i class="s-'+cls(l[1])+'" style="--w:'+l[1]+'%"></i></div><em class="num">'+l[1]+'%</em></li>'}).join('')+'</ul></div>'}).join('')+'</div></div></div>'+
+ '<div style="display:flex;flex-direction:column;gap:18px;min-height:0"><div class="card fade" style="--i:7;flex:1.5"><h2>Priority risks <small>Azure</small></h2><div class="in">'+risks(D.a.risks)+'</div></div>'+
+ '<div class="card fade" style="--i:8;flex:1"><h2>Top root causes <small>Findings</small></h2><div class="in">'+D.rc.map(function(r){return '<div class="pill-row" style="grid-template-columns:210px 1fr 44px;padding:5px 0"><span>'+r[0]+'</span><div class="bar" style="height:9px"><i style="background:#0f6cbd;--w:'+(r[1]/337*100)+'%"></i></div><b class="num">'+r[1]+'</b></div>'}).join('')+'</div></div></div>'+
+'</div>';
+// tabs
+var tabs=document.querySelectorAll('.tab'),panels=[m,a];
+function show(i){tabs.forEach(function(t,j){t.setAttribute('aria-selected',j==i);});panels.forEach(function(p,j){p.classList.toggle('on',j==i);});
+ try{history.replaceState(null,'',i?'#azure':'#microsoft-365')}catch(e){}}
+tabs.forEach(function(t,i){t.addEventListener('click',function(){show(i)});t.addEventListener('keydown',function(e){if(e.key=='ArrowRight')tabs[1].click(),tabs[1].focus();if(e.key=='ArrowLeft')tabs[0].click(),tabs[0].focus();});});
+show(location.hash=='#azure'?1:0);
+// 16:9 fit
+var st=document.getElementById('stage');
+function fit(){var s=Math.min(window.innerWidth/1920,window.innerHeight/1080);st.style.transform='scale('+s+')';}
+window.addEventListener('resize',fit);fit();
+})();
+</script></body></html>
